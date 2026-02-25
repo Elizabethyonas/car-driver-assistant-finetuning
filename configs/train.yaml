@@ -1,0 +1,44 @@
+# ─────────────────────────────────────────────
+# Car Driver Assistant – Training Configuration
+# ─────────────────────────────────────────────
+
+# Base model to fine-tune
+model:
+  name: "mistralai/Mistral-7B-Instruct-v0.2"   # swap for any HF model
+  load_in_4bit: true                             # QLoRA (memory efficient)
+  trust_remote_code: false
+
+# Dataset
+data:
+  train_file: "data/processed/train.jsonl"
+  val_split: 0.1                                 # 10% held out for validation
+  max_seq_length: 512
+
+# LoRA adapter settings (PEFT)
+lora:
+  r: 16                  # rank
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "v_proj"
+
+# Training hyperparameters
+training:
+  output_dir: "models/car-assistant-v1"
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.03
+  fp16: true
+  logging_steps: 10
+  save_steps: 100
+  eval_steps: 100
+  save_total_limit: 2
+
+# Experiment tracking (optional)
+tracking:
+  report_to: "none"      # set to "wandb" when ready
+  run_name: "car-assistant-ft-v1"

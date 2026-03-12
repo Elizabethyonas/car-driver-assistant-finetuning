@@ -1,36 +1,54 @@
-"""
-train.py
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from datasets import load_dataset
+from peft import LoraConfig, get_peft_model
+from transformers import TrainingArguments, Trainer
 
-Fine-tunes a language model on the prepared car manual QA dataset.
-Uses PEFT (LoRA) + TRL (SFTTrainer) for efficient fine-tuning.
+MODEL = "openai/gpt-oss-20b"
 
-Config is loaded from configs/train.yaml.
-"""
+dataset = load_dataset(
+    "json",
+    data_files="data/processed/train.jsonl"
+)
 
-import yaml
-from pathlib import Path
+tokenizer = AutoTokenizer.from_pretrained(MODEL)
 
-# Placeholder – training logic will be added in a later step.
-CONFIG_PATH = Path("configs/train.yaml")
+def tokenize(example):
+    prompt = f"""
+    Question: {example['instruction']}
+    Context: {example['input']}
+    Answer:
+    {example['output']}
+    """
+    return tokenizer(prompt, truncation=True, max_length=512)
 
+dataset = dataset.map(tokenize)
 
-def load_config(path: Path) -> dict:
-    with open(path, "r") as f:
-        return yaml.safe_load(f)
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL,
+    device_map="auto"
+)
 
+lora_config = LoraConfig(
+    r=8,
+    lora_alpha=16,
+    target_modules=["q_proj","v_proj"],
+    lora_dropout=0.05,
+)
 
-def main():
-    config = load_config(CONFIG_PATH)
-    print("Training config loaded:")
-    for key, value in config.items():
-        print(f"  {key}: {value}")
+model = get_peft_model(model, lora_config)
 
-    print("\nTraining script is not yet implemented.")
-    print("Next steps:")
-    print("  1. Run scripts/prepare_data.py to generate data/processed/train.jsonl")
-    print("  2. Choose a base model (e.g. mistralai/Mistral-7B-Instruct-v0.2)")
-    print("  3. Implement SFTTrainer fine-tuning loop here")
+training_args = TrainingArguments(
+    output_dir="models",
+    per_device_train_batch_size=1,
+    gradient_accumulation_steps=8,
+    num_train_epochs=3,
+    logging_steps=10
+)
 
+trainer = Trainer(
+    model=model,
+    args=training_args,
+    train_dataset=dataset["train"]
+)
 
-if __name__ == "__main__":
-    main()
+trainer.train()

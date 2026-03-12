@@ -26,3 +26,5 @@ ipykernel>=6.29.0
 
 # Experiment tracking (optional but recommended)
 # wandb>=0.16.0
+
+kaggle>=1.6.12
